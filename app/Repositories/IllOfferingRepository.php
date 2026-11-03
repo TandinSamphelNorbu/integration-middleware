@@ -2,6 +2,7 @@
 
 namespace App\Repositories;
 
+use App\Services\IntegrationEndpoints;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -11,6 +12,8 @@ class IllOfferingRepository
     private const CACHE_KEY = 'ill.offerings';
 
     private const CACHE_TTL = 43200; // 12 hours
+
+    public function __construct(private IntegrationEndpoints $integrationEndpoints) {}
 
     /**
      * Get ILL offerings from cache.
@@ -46,7 +49,7 @@ class IllOfferingRepository
     public function getOfferings(): Collection
     {
         $offerings = Cache::remember(
-            self::CACHE_KEY,
+            $this->integrationEndpoints->cacheKey(self::CACHE_KEY),
             self::CACHE_TTL,
             fn () => $this->fetchOfferings()
         );
@@ -150,7 +153,7 @@ class IllOfferingRepository
         $offerings = $this->fetchOfferings();
 
         Cache::put(
-            self::CACHE_KEY,
+            $this->integrationEndpoints->cacheKey(self::CACHE_KEY),
             $offerings,
             self::CACHE_TTL
         );
@@ -165,6 +168,6 @@ class IllOfferingRepository
      */
     public function clearCache(): void
     {
-        Cache::forget(self::CACHE_KEY);
+        Cache::forget($this->integrationEndpoints->cacheKey(self::CACHE_KEY));
     }
 }

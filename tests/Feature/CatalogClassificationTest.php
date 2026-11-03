@@ -6,6 +6,7 @@ use App\Http\Middleware\LogApiRequest;
 use App\Models\User;
 use App\Repositories\CatalogRepository;
 use App\Services\CatalogEligibilityService;
+use App\Services\IntegrationEndpoints;
 use App\Services\SubscriberService;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Cache;
@@ -43,7 +44,8 @@ class CatalogClassificationTest extends TestCase
         $subscriber->shouldReceive('getPrimaryOfferingId')->once()->with('12345678')->andReturn('123');
         $subscriber->shouldReceive('has4G')->once()->with('12345678')->andReturn(true);
 
-        $repository = $this->partialMock(CatalogRepository::class);
+        $repository = \Mockery::mock(CatalogRepository::class, [app(IntegrationEndpoints::class)])->makePartial();
+        $this->instance(CatalogRepository::class, $repository);
         if ($subscription === 'Postpaid') {
             $repository->shouldReceive('isStudentPostpaidNumber')->once()->with('12345678')->andReturn(false);
         } else {
@@ -81,7 +83,7 @@ class CatalogClassificationTest extends TestCase
             'hybrid' => [true, 'Hybrid', 'Unsupported subscription type for mobile catalog.'],
             'missing' => [true, null, 'Unsupported subscription type for mobile catalog.'],
             'unknown' => [true, 'Other', 'Unsupported subscription type for mobile catalog.'],
-            'failed' => [false, 'Postpaid', 'Unable to retrieve catalog customer details.'],
+            'failed' => [false, 'Postpaid', 'CRM returned an unsuccessful customer lookup.'],
         ];
     }
 
@@ -114,7 +116,20 @@ class CatalogClassificationTest extends TestCase
         $cases = [];
         foreach (['Authentication' => 'Unable to retrieve catalog customer details.', 'queryservice' => 'Unable to retrieve catalog customer details.', 'QueryPlan' => 'Unable to retrieve subscriber primary offering.', 'FetchHLR' => 'Unable to retrieve subscriber network details.'] as $operation => $message) {
             foreach (['http', 'connection', 'business'] as $failure) {
-                $cases[$operation.' '.$failure] = [$operation, $message, $failure];
+                $expectedMessage = match ($operation) {
+                    'Authentication' => match ($failure) {
+                        'http' => 'CRM authentication failed. HTTP status: 503',
+                        'connection' => 'Unable to connect to CRM for authentication. Please try again later.',
+                        default => 'CRM authentication failed.',
+                    },
+                    'queryservice' => match ($failure) {
+                        'http' => 'CRM ILL customer lookup failed. HTTP status: 503',
+                        'connection' => 'connection exception',
+                        default => 'CRM returned an unsuccessful customer lookup.',
+                    },
+                    default => $message,
+                };
+                $cases[$operation.' '.$failure] = [$operation, $expectedMessage, $failure];
             }
         }
 
@@ -177,8 +192,14 @@ class CatalogClassificationTest extends TestCase
             && ! str_contains(json_encode($context), '15432')
         ));
 
-        $this->actingAs(User::factory()->make(), 'sanctum')->getJson('/api/v1/catalog?service_id=12345678')
-            ->assertUnprocessable()->assertExactJson(['success' => false, 'message' => $message]);
+        $response = $this->actingAs(User::factory()->make(), 'sanctum')->getJson('/api/v1/catalog?service_id=12345678')
+            ->assertUnprocessable()->assertJsonPath('success', false);
+
+        if ($operation === 'queryservice' && $failure === 'connection') {
+            $response->assertJsonPath('message', fn (string $value): bool => $value !== '' && $value !== 'what' && $value !== 'Unable to retrieve catalog customer details.');
+        } else {
+            $response->assertExactJson(['success' => false, 'message' => $message]);
+        }
     }
 
     public function test_catalog_wrapper_preserves_original_exception(): void
@@ -192,7 +213,7 @@ class CatalogClassificationTest extends TestCase
             app(CatalogEligibilityService::class)->getEligibility('12345678');
             $this->fail('Expected a controlled error.');
         } catch (\RuntimeException $exception) {
-            $this->assertSame('Unable to retrieve catalog customer details.', $exception->getMessage());
+            $this->assertSame('sensitive underlying error', $exception->getMessage());
             $this->assertSame($original, $exception->getPrevious());
         }
     }

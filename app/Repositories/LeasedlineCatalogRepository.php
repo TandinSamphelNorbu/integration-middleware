@@ -2,6 +2,7 @@
 
 namespace App\Repositories;
 
+use App\Services\IntegrationEndpoints;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -14,10 +15,12 @@ class LeasedlineCatalogRepository
 {
     private const CACHE_TTL = 43200;
 
+    public function __construct(private IntegrationEndpoints $integrationEndpoints) {}
+
     /** @return Collection<int, array{id: int, crm_offering_id: mixed, name: string, bandwidth: int|float, service_type: string, start_date: ?string, created_at: ?string}> */
     public function getNormalOfferings(): Collection
     {
-        return collect(Cache::remember('ill.normal.offerings', self::CACHE_TTL, fn (): array => $this->fetchNormalOfferings()));
+        return collect(Cache::remember($this->integrationEndpoints->cacheKey('ill.normal.offerings'), self::CACHE_TTL, fn (): array => $this->fetchNormalOfferings()));
     }
 
     /** @return Collection<int, array<string, mixed>> */
@@ -27,7 +30,7 @@ class LeasedlineCatalogRepository
             throw new InvalidArgumentException('Unsupported postpaid FWA category.');
         }
 
-        return collect(Cache::remember('fwa.postpaid.offerings.'.$category, self::CACHE_TTL, fn (): array => $this->fetchPostpaidFwaOfferings($category)));
+        return collect(Cache::remember($this->integrationEndpoints->cacheKey('fwa.postpaid.offerings.'.$category), self::CACHE_TTL, fn (): array => $this->fetchPostpaidFwaOfferings($category)));
     }
 
     /** @return list<array<string, mixed>> */

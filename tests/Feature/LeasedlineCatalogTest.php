@@ -382,6 +382,28 @@ class LeasedlineCatalogTest extends TestCase
         app(PostpaidFwaPlanService::class)->getPlans('12345678', ['success' => true, 'subscription' => 'Prepaid', 'BasePlan' => '5G Unlimited']);
     }
 
+    public function test_live_and_test_users_populate_independent_leasedline_catalog_caches(): void
+    {
+        config(['services.integration.test_users' => ['test-operator']]);
+        $this->createSourceTables();
+        $this->insertNormal();
+        $this->insertFwa();
+        $repository = app(LeasedlineCatalogRepository::class);
+        $this->actingAs(User::factory()->make(['name' => 'live-operator']));
+        $this->assertSame([34], $repository->getNormalOfferings()->pluck('id')->all());
+        $this->assertSame([27], $repository->getPostpaidFwaOfferings('5G ILL')->pluck('id')->all());
+        $this->insertNormal(['Id' => 35, 'CRMOfferingId' => 29, 'Name' => '30 Mbps Standard New']);
+        $this->insertFwa(['Id' => 28, 'CBSId' => '1201771412', 'CRMOfferingId' => 922, 'Name' => '5GHome Other_Postpaid']);
+
+        $this->actingAs(User::factory()->make(['name' => 'test-operator']));
+
+        $this->assertSame([34, 35], $repository->getNormalOfferings()->pluck('id')->all());
+        $this->assertCount(2, $repository->getPostpaidFwaOfferings('5G ILL'));
+        $this->actingAs(User::factory()->make(['name' => 'live-operator']));
+        $this->assertSame([34], $repository->getNormalOfferings()->pluck('id')->all());
+        $this->assertSame([27], $repository->getPostpaidFwaOfferings('5G ILL')->pluck('id')->all());
+    }
+
     public function test_warm_catalogs_remain_available_when_source_connection_fails(): void
     {
         $this->createSourceTables();

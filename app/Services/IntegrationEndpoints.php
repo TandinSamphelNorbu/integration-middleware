@@ -21,7 +21,12 @@ class IntegrationEndpoints
 
     public function crmTokenCacheKey(): string
     {
-        return $this->isTestUser() ? 'crm_6d_access_token:test' : 'crm_6d_access_token';
+        return $this->cacheKey('crm_6d_access_token');
+    }
+
+    public function cacheKey(string $key): string
+    {
+        return $this->isTestUser() ? $key.':test' : $key;
     }
 
     private function isTestUser(): bool

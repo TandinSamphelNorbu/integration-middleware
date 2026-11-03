@@ -17,7 +17,7 @@ class CatalogEligibilityService
     public function getEligibility(
         string $serviceId
     ): array {
-        $customer = $this->lookup($serviceId, 'queryservice', 'what', function () use ($serviceId): array {
+        $customer = $this->lookup($serviceId, 'queryservice', null, function () use ($serviceId): array {
             $customer = $this->subscriberService->getIllCustomerData($serviceId);
 
             if ($customer['success'] !== true) {
@@ -63,11 +63,13 @@ class CatalogEligibilityService
         ];
     }
 
-    private function lookup(string $serviceId, string $operation, string $message, callable $lookup): mixed
+    private function lookup(string $serviceId, string $operation, ?string $message, callable $lookup): mixed
     {
         try {
             return $lookup();
         } catch (Throwable $exception) {
+            $logMessage = $message ?? 'Unable to retrieve catalog customer details.';
+            $message ??= $exception->getMessage();
             $cause = $exception;
             $status = null;
 
@@ -80,7 +82,7 @@ class CatalogEligibilityService
 
             $failure = $exception instanceof IntegrationException
                 ? $exception
-                : new IntegrationException($message, $operation, $status, $exception);
+                : new IntegrationException($logMessage, $operation, $status, $exception);
             $failure->logFailure($serviceId);
 
             throw new RuntimeException($message, 0, $exception);

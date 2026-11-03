@@ -3,6 +3,7 @@
 namespace App\Repositories;
 
 use App\Constants\CatalogConstants;
+use App\Services\IntegrationEndpoints;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
@@ -14,10 +15,12 @@ class CatalogRepository
 
     private const STUDENT_NUMBERS_CACHE_KEY = 'catalog.student_numbers';
 
+    public function __construct(private IntegrationEndpoints $integrationEndpoints) {}
+
     public function isStudentPostpaidNumber(string $serviceId): bool
     {
         $studentNumbers = Cache::remember(
-            self::STUDENT_NUMBERS_CACHE_KEY,
+            $this->integrationEndpoints->cacheKey(self::STUDENT_NUMBERS_CACHE_KEY),
             self::CATALOG_CACHE_TTL,
             function () {
                 return DB::connection('catalog')
@@ -278,7 +281,7 @@ class CatalogRepository
     private function getBaseCatalog()
     {
         $catalog = Cache::remember(
-            self::CATALOG_CACHE_KEY,
+            $this->integrationEndpoints->cacheKey(self::CATALOG_CACHE_KEY),
             self::CATALOG_CACHE_TTL,
             fn () => $this->fetchBaseCatalog()
         );
@@ -575,13 +578,13 @@ class CatalogRepository
 
         // Only replace cache after both DB operations succeed.
         Cache::put(
-            self::CATALOG_CACHE_KEY,
+            $this->integrationEndpoints->cacheKey(self::CATALOG_CACHE_KEY),
             $baseCatalog,
             self::CATALOG_CACHE_TTL
         );
 
         Cache::put(
-            self::STUDENT_NUMBERS_CACHE_KEY,
+            $this->integrationEndpoints->cacheKey(self::STUDENT_NUMBERS_CACHE_KEY),
             $studentNumbers,
             self::CATALOG_CACHE_TTL
         );
