@@ -35,6 +35,7 @@ class IllCurrentPlanSelector
                     'planName' => $name,
                     'serviceType' => $type,
                     'bandwidthMbps' => $bandwidth,
+                    'validity' => $row['expiry_date'] ?? null,
                 ];
             }
         }
