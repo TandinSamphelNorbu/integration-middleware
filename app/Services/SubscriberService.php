@@ -248,7 +248,7 @@ class SubscriberService
                 'planId' => $planId,
                 'planName' => $planName,
                 'status' => $subscription['status'] ?? null,
-                'validity' => $subscription['expiry_date'] ?? null,
+                'validity' => $subscription['subscription_charges'][0]['end_date'] ?? null,
             ];
 
             /*

@@ -125,7 +125,7 @@ function renderPostpaidPlans(data, target) {
     else current.append(element('p', 'text-sm text-slate-500', 'No current plan details available.'));
 
     for (const subscription of data.subscriptions ?? []) {
-        appendDetails(current, [['Subscription', subscription.planName], ['Validity', subscription.validity]]);
+        appendDetails(current, [['Subscription', subscription.planName], ['End date', subscription.validity]]);
     }
 
     const usageSection = section('Usage');
@@ -170,7 +170,7 @@ function renderIllPlans(data, target) {
     if (!data.base_plan) throw new Error('Unexpected ILL response.');
     appendDetails(target, [['Subscriber type', data.subscription], ['Base plan', data.base_plan.name], ['Base plan ID', data.base_plan.id]]);
     const current = data.currentBandwidthPlan;
-    appendDetails(target, [['Current-plan state', data.state], ['Current bandwidth plan', current?.planName], ['Current plan ID', current?.planId], ['Current subscription ID', current?.subscriptionId], ['Current bandwidth (Mbps)', current?.bandwidthMbps], ['Validity', current?.validity], ['Selection policy', data.selectionPolicy]]);
+    appendDetails(target, [['Current-plan state', data.state], ['Current bandwidth plan', current?.planName], ['Current plan ID', current?.planId], ['Current subscription ID', current?.subscriptionId], ['Current bandwidth (Mbps)', current?.bandwidthMbps], ['End date', current?.validity], ['Selection policy', data.selectionPolicy]]);
     if (data.diagnostics?.includes('multiple_matching_subscriptions')) target.append(element('p', '', 'Multiple matching subscriptions found. The first legacy match is selected; investigate with CRM.'));
     if (data.state !== 'resolved') {
         target.append(element('p', '', `Current bandwidth is unresolved (${data.reason || 'lookup failed'}). Upgrade/downgrade eligibility is unavailable.`));
