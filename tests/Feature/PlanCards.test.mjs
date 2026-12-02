@@ -51,15 +51,17 @@ function render(functionName, data, source) {
 test('Normal ILL cards display bandwidth, canonical service type, and distinct IDs; selection stays local', () => {
     const { target, count } = render('renderIllPlans', {
         subscription: 'Postpaid', base_plan: { id: '109', name: 'ILL Main Offering' },
-        addons: {
+        state: 'resolved', currentBandwidthPlan: { validity: '06-11-2076 12:50:31' },
+        bandwidthChangeOfferings: { downgrade: { Standard: [], Premium: [], GIN: [] }, upgrade: {
             Standard: [{ id: 34, crm_offering_id: 28, name: '<script>20 Mbps Standard</script>', bandwidth: 20, service_type: 'Standard' }],
             Premium: [{ id: 56, crm_offering_id: 673, name: '50 Mbps Premium', bandwidth: 50, service_type: 'Premium' }],
             GIN: [{ id: 57, crm_offering_id: 674, name: 'GIN 100 Mbps', bandwidth: 100, service_type: 'GIN' }],
-        },
+        } },
     });
     assert.equal(count, 3);
     assert.match(target.textContent, /Available ILL Plans \(3\)/);
-    assert.deepEqual(allNodes(target).filter(node => node.tagName === 'h4').map(node => node.textContent), ['Standard (1)', 'Premium (1)', 'GIN (1)']);
+    assert.deepEqual(allNodes(target).filter(node => node.tagName === 'h4').map(node => node.textContent), ['upgrade · Standard (1)', 'upgrade · Premium (1)', 'upgrade · GIN (1)']);
+    assert.match(target.textContent, /Validity 06-11-2076 12:50:31/);
     assert.match(target.textContent, /20 Mbps/);
     assert.match(target.textContent, /Service type Standard/);
     assert.match(target.textContent, /Plan ID 34/);
@@ -83,6 +85,10 @@ test('Postpaid FWA target cards select table Id while displaying CBS and CRM IDs
     const { target, count } = render('renderPostpaidPlans', {
         subscription: 'Postpaid', BasePlan: '5G Unlimited', bandwidth: 'Current_Postpaid',
         currentBasePlan: { Id: 1801771352, Name: 'Current_Postpaid', price: 'Nu. 1477', data_cap: '300 GB' },
+        subscriptions: [
+            { planName: 'Current_Postpaid', validity: '03-11-2076 14:37:03' },
+            { planName: 'Current booster', validity: null },
+        ],
         basePlanOfferings: [{ Id: 27, id: 27, CBSId: 1201771411, CRMOfferingId: 921, Name: '5GHome 1777_Postpaid', '5GOr4G': '5G ILL', MaxGB: '240', MaxSpeed: '30 Mbps' }],
         addOnOfferings: [{ Id: 1304191889, Name: 'Booster', price: 150, data_cap: '10 GB' }],
         usage: [{ planName: 'Current_Postpaid', remainingAmount: '164.64 GB' }],
@@ -93,6 +99,8 @@ test('Postpaid FWA target cards select table Id while displaying CBS and CRM IDs
     assert.match(target.textContent, /CBS ID 1201771411/);
     assert.match(target.textContent, /CRM offering ID 921/);
     assert.match(target.textContent, /164.64 GB/);
+    assert.match(target.textContent, /Subscription Current_Postpaid Validity 03-11-2076 14:37:03/);
+    assert.match(target.textContent, /Subscription Current booster Validity —/);
     const buttons = allNodes(target).filter(node => node.tagName === 'button');
     assert.equal(buttons.length, 1);
     buttons[0].click();
@@ -102,9 +110,17 @@ test('Postpaid FWA target cards select table Id while displaying CBS and CRM IDs
 });
 
 test('Empty Normal ILL catalog displays a controlled empty state without selection buttons', () => {
-    const { target, count } = render('renderIllPlans', { base_plan: { id: '109', name: 'ILL Main Offering' }, addons: { Standard: [], Premium: [], GIN: [] } });
+    const { target, count } = render('renderIllPlans', {
+        base_plan: { id: '109', name: 'ILL Main Offering' },
+        state: 'resolved', currentBandwidthPlan: { validity: null },
+        bandwidthChangeOfferings: {
+            upgrade: { Standard: [], Premium: [], GIN: [] },
+            downgrade: { Standard: [], Premium: [], GIN: [] },
+        },
+    });
     assert.equal(count, 0);
     assert.match(target.textContent, /No selectable ILL plans are available/);
+    assert.match(target.textContent, /Validity —/);
     assert.equal(allNodes(target).filter(node => node.tagName === 'button').length, 0);
 });
 
